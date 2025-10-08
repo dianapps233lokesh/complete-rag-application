@@ -1,20 +1,24 @@
-"""LangGraph nodes for RAG workflow + ReAct Agent inside generate_content"""
+"""LangGraph nodes for RAG workflow + ReAct Agent inside generate_content."""
 
-from typing import List, Optional
-from src.state.rag_state import RAGState
 
-from langchain_core.documents import Document
-from langchain_core.tools import Tool
-from langchain_core.messages import HumanMessage
-from langgraph.prebuilt import create_react_agent
+from typing import TYPE_CHECKING
+
+from langchain_community.tools.wikipedia.tool import WikipediaQueryRun
 
 # Wikipedia tool
 from langchain_community.utilities import WikipediaAPIWrapper
-from langchain_community.tools.wikipedia.tool import WikipediaQueryRun
+from langchain_core.messages import HumanMessage
+from langchain_core.tools import Tool
+from langgraph.prebuilt import create_react_agent
+
+from src.state.rag_state import RAGState
+
+if TYPE_CHECKING:
+    from langchain_core.documents import Document
 
 
 class RAGNodes:
-    """Contains node functions for RAG workflow"""
+    """Contains node functions for RAG workflow."""
 
     def __init__(self, retriever, llm):
         self.retriever = retriever
@@ -22,18 +26,18 @@ class RAGNodes:
         self._agent = None  # lazy-init agent
 
     def retrieve_docs(self, state: RAGState) -> RAGState:
-        """Classic retriever node"""
+        """Classic retriever node."""
         docs = self.retriever.invoke(state.question)
         return RAGState(
             question=state.question,
-            retrieved_docs=docs
+            retrieved_docs=docs,
         )
 
-    def _build_tools(self) -> List[Tool]:
-        """Build retriever + wikipedia tools"""
+    def _build_tools(self) -> list[Tool]:
+        """Build retriever + wikipedia tools."""
 
         def retriever_tool_fn(query: str) -> str:
-            docs: List[Document] = self.retriever.invoke(query)
+            docs: list[Document] = self.retriever.invoke(query)
             if not docs:
                 return "No documents found."
             merged = []
@@ -50,7 +54,7 @@ class RAGNodes:
         )
 
         wiki = WikipediaQueryRun(
-            api_wrapper=WikipediaAPIWrapper(top_k_results=3, lang="en")
+            api_wrapper=WikipediaAPIWrapper(top_k_results=3, lang="en"),
         )
         wikipedia_tool = Tool(
             name="wikipedia",
@@ -61,7 +65,7 @@ class RAGNodes:
         return [retriever_tool, wikipedia_tool]
 
     def _build_agent(self):
-        """ReAct agent with tools"""
+        """ReAct agent with tools."""
         tools = self._build_tools()
         system_prompt = (
             "You are a helpful RAG agent. "
@@ -71,16 +75,14 @@ class RAGNodes:
         self._agent = create_react_agent(self.llm, tools=tools,prompt=system_prompt)
 
     def generate_answer(self, state: RAGState) -> RAGState:
-        """
-        Generate answer using ReAct agent with retriever + wikipedia.
-        """
+        """Generate answer using ReAct agent with retriever + wikipedia."""
         if self._agent is None:
             self._build_agent()
 
         result = self._agent.invoke({"messages": [HumanMessage(content=state.question)]})
 
         messages = result.get("messages", [])
-        answer: Optional[str] = None
+        answer: str | None = None
         if messages:
             answer_msg = messages[-1]
             answer = getattr(answer_msg, "content", None)
@@ -88,5 +90,5 @@ class RAGNodes:
         return RAGState(
             question=state.question,
             retrieved_docs=state.retrieved_docs,
-            answer=answer or "Could not generate answer."
+            answer=answer or "Could not generate answer.",
         )

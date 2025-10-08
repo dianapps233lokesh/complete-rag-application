@@ -1,33 +1,38 @@
-"""Configuration module for Agentic RAG system"""
+"""Configuration module for Agentic RAG system."""
 
 import os
+
 from dotenv import load_dotenv
-from langchain.chat_models import init_chat_model
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 # Load environment variables
 load_dotenv()
 
+
 class Config:
-    """Configuration class for RAG system"""
-    
+    """Configuration class for RAG system."""
+
     # API Keys
-    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-    
+    GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+
     # Model Configuration
-    LLM_MODEL = "openai:gpt-4o"
-    
+    LLM_MODEL = "gemini-2.5-flash-preview-09-2025"
+
     # Document Processing
     CHUNK_SIZE = 500
     CHUNK_OVERLAP = 50
-    
-    # Default URLs
-    DEFAULT_URLS = [
-        "https://lilianweng.github.io/posts/2023-06-23-agent/",
-        "https://lilianweng.github.io/posts/2024-04-12-diffusion-video/"
-    ]
-    
+    LOCAL_DATA_PATH = "data"
+    DEFAULT_URLS = ["data/Dummy_Dataset_from_Vaibhav_Sharma.pdf"]
+
     @classmethod
     def get_llm(cls):
-        """Initialize and return the LLM model"""
-        os.environ["OPENAI_API_KEY"] = cls.OPENAI_API_KEY
-        return init_chat_model(cls.LLM_MODEL)
+        """Initialize and return the LLM model."""
+        os.environ["GOOGLE_API_KEY"] = cls.GOOGLE_API_KEY
+
+        return ChatGoogleGenerativeAI(
+            model=cls.LLM_MODEL,
+            temperature=0.3,
+            max_output_tokens=768,
+        )
+
+        # return init_chat_model(cls.LLM_MODEL)
